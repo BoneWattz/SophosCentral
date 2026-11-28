@@ -221,6 +221,10 @@ td.actions-cell { text-align: right; width: 1%; }
 .kpi.orange { --kpi: #e8590c; }
 .kpi.purple { --kpi: #7c3aed; }
 .kpi.slate { --kpi: var(--text); }
+.kpi.green { --kpi: #15803d; }
+.kpi.red { --kpi: #dc2626; }
+:root[data-theme="dark"] .kpi.green { --kpi: #4ade80; }
+:root[data-theme="dark"] .kpi.red { --kpi: #f87171; }
 :root[data-theme="dark"] .kpi.teal { --kpi: #38bdd8; }
 :root[data-theme="dark"] .kpi.orange { --kpi: #ff8a4c; }
 :root[data-theme="dark"] .kpi.purple { --kpi: #a78bfa; }
@@ -242,6 +246,30 @@ td.actions-cell { text-align: right; width: 1%; }
 .tone-badge.online .l { background: #15803d; }
 .tone-badge.offline .l { background: #b45309; }
 .tone-badge.missing .l { background: #b91c1c; }
+
+/* sidebar status badge */
+.nav-badge { margin-left: auto; padding: 1px 8px; border-radius: 999px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.02em; }
+.nav-badge.active { background: var(--ok-soft); color: var(--ok-text); }
+.nav-badge.disabled { background: var(--surface-2); color: var(--muted); }
+.shell.collapsed .nav-badge { display: none; }
+
+/* dashboard layout */
+.dash-grid { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .dash-grid { grid-template-columns: 1fr; } }
+.panel { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.panel h2 { font-size: 1rem; margin: 0; display: flex; align-items: center; gap: 8px; }
+.sum-rows { display: flex; flex-direction: column; }
+.sum-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+.sum-row:last-child { border-bottom: 0; }
+.sum-row span:first-child { color: var(--muted); }
+.sum-row b { font-weight: 600; }
+.sum-sub { font-size: 0.68rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-top: 4px; }
+.diff-box { padding: 12px 14px; border-radius: 10px; background: var(--surface-2); display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
+.diff-box .big { font-size: 1.5rem; font-weight: 700; }
+.panel .tabs { margin-bottom: 0; }
+.panel .tab { padding: 8px 14px; font-size: 0.85rem; }
+.panel table { font-size: 0.8rem; }
+.panel-more { align-self: flex-start; }
 
 .os-cell { display: inline-flex; align-items: center; gap: 8px; }
 .os-cell svg { color: var(--muted); flex: none; }

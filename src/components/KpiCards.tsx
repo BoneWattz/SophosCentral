@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type KpiTone = "blue" | "teal" | "orange" | "purple" | "slate";
+export type KpiTone = "blue" | "teal" | "orange" | "purple" | "slate" | "green" | "red";
 
 export interface Kpi {
   label: string;

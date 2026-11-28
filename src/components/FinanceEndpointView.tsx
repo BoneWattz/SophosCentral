@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { downloadXlsx } from "@/lib/exportExcel";
@@ -9,11 +9,9 @@ import { useItEmployees } from "@/lib/useItEmployees";
 import { useLicenses } from "@/lib/useLicenses";
 import { lookupPerson, usePeople } from "@/lib/usePeople";
 import { firstValue, groupByPerson, lowerEmail, ownerIndex } from "@/lib/itMonitoring";
+import { licenseStates, type LicenseState } from "@/lib/licenseStates";
 
 type Match = "matched" | "temporary" | "noEmail";
-
-// Estimated state of a device against "Sophos Endpoint - User" licence usage (see licenseStates).
-type LicenseState = "counted" | "shared" | "noUser" | "noIx" | "server";
 
 const LICENSE_LABEL: Record<LicenseState, string> = {
   counted: "Counted",
@@ -49,36 +47,8 @@ const MATCH_LABEL: Record<Match, string> = {
   noEmail: "No Sophos email",
 };
 
-// Works out each device's licence state. A person is identified by MS 365 email (so two Sophos users with the
-// same MS 365 email are one person); `keyOf` returns that key. Per person: the Intercept X device seen most
-// recently is the one that counts, and their other devices share that licence. There is no inactivity cut-off.
-function licenseStates(devices: Device[], keyOf: (d: Device) => string | null): Map<string, LicenseState> {
-  const installed = (d: Device) => d.interceptX?.status === "installed";
-  const seen = (d: Device) => (d.lastSeenAt ? new Date(d.lastSeenAt).getTime() : 0);
-
-  const best = new Map<string, Device>(); // person -> most recently seen Intercept X device
-  for (const d of devices) {
-    const key = keyOf(d);
-    if (d.isServer || !key || !installed(d)) continue;
-    const cur = best.get(key);
-    if (!cur || seen(d) > seen(cur)) best.set(key, d);
-  }
-
-  const out = new Map<string, LicenseState>();
-  for (const d of devices) {
-    const key = keyOf(d);
-    let state: LicenseState;
-    if (d.isServer) state = "server";
-    else if (!key) state = "noUser";
-    else if (!installed(d)) state = "noIx";
-    else state = best.get(key)!.id === d.id ? "counted" : "shared";
-    out.set(d.id, state);
-  }
-  return out;
-}
-
-const dash = (v: string | number | null) => (v === null || v === "" ? "—" : v);
-const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
+const dash = (v: string | number | null) => (v === null || v === "" ? "â€”" : v);
+const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "â€”");
 const toDate = (iso: string | null) => (iso ? new Date(iso) : null);
 const timestamp = (iso: string | null) => (iso ? new Date(iso).getTime() : null);
 const distinct = (values: string[]) => Array.from(new Set(values)).sort((a, b) => a.localeCompare(b));
@@ -90,14 +60,14 @@ const columns: Column<Row>[] = [
   { header: "Hostname", render: (r) => r.hostname, sort: (r) => r.hostname },
   {
     header: "Sophos Email",
-    render: (r) => r.sophosEmail ?? (r.pending ? <span className="muted">…</span> : "—"),
+    render: (r) => r.sophosEmail ?? (r.pending ? <span className="muted">â€¦</span> : "â€”"),
     sort: (r) => r.sophosEmail,
   },
   {
     header: "MS 365 Email",
     render: (r) =>
       !r.ms365Email ? (
-        "—"
+        "â€”"
       ) : r.match === "temporary" ? (
         <>
           {r.ms365Email} <span className="badge warn" title="Not in GT - IT Monitoring. Copied from the Sophos email for now.">Temporary</span>
@@ -117,15 +87,15 @@ const columns: Column<Row>[] = [
           </span>
         ))
       ) : r.pending ? (
-        <span className="muted">…</span>
+        <span className="muted">â€¦</span>
       ) : (
-        "—"
+        "â€”"
       ),
     sort: (r) => r.groups.join(", "),
   },
   { header: "ID Number", render: (r) => dash(r.idNumber), sort: (r) => r.idNumber },
   { header: "Full Name", render: (r) => dash(r.fullName), sort: (r) => r.fullName },
-  { header: "Intercept X version", render: (r) => r.ixVersion ?? "—", sort: (r) => r.ixVersion },
+  { header: "Intercept X version", render: (r) => r.ixVersion ?? "â€”", sort: (r) => r.ixVersion },
   {
     header: "Intercept X",
     render: (r) => <span className={`badge ${r.ixStatus === "installed" ? "good" : r.ixStatus === "notInstalled" ? "bad" : ""}`}>{installLabel(r.ixStatus)}</span>,
@@ -134,7 +104,7 @@ const columns: Column<Row>[] = [
   { header: "Health", render: (r) => <span className={`badge ${r.health}`}>{r.health}</span>, sort: (r) => r.health },
   {
     header: "Online",
-    render: (r) => (r.online === null ? "—" : <span className={`badge ${r.online ? "good" : ""}`}>{r.online ? "Online" : "Offline"}</span>),
+    render: (r) => (r.online === null ? "â€”" : <span className={`badge ${r.online ? "good" : ""}`}>{r.online ? "Online" : "Offline"}</span>),
     sort: (r) => r.online,
   },
   { header: "Registered", render: (r) => fmtDate(r.registeredAt), sort: (r) => timestamp(r.registeredAt) },
@@ -349,8 +319,8 @@ export default function FinanceEndpointView() {
           <h1>Finance - Sophos Endpoint</h1>
           <p className="muted">
             {ready
-              ? `${rows.length.toLocaleString()} devices · ${matched.toLocaleString()} matched to GT - IT Monitoring · ${temporary.toLocaleString()} with a temporary MS 365 email`
-              : "Matching Sophos devices to GT - IT Monitoring…"}
+              ? `${rows.length.toLocaleString()} devices Â· ${matched.toLocaleString()} matched to GT - IT Monitoring Â· ${temporary.toLocaleString()} with a temporary MS 365 email`
+              : "Matching Sophos devices to GT - IT Monitoringâ€¦"}
           </p>
         </div>
         <div className="actions">
@@ -363,7 +333,7 @@ export default function FinanceEndpointView() {
               it.reload();
             }}
           >
-            {loading ? "Loading…" : "Refresh"}
+            {loading ? "Loadingâ€¦" : "Refresh"}
           </button>
         </div>
       </div>
@@ -382,7 +352,7 @@ export default function FinanceEndpointView() {
         <div className="card" style={{ padding: 16, marginBottom: 16, display: "flex", flexDirection: "column", gap: 8 }}>
           <div>
             <strong>Sophos Endpoint - User licence:</strong>{" "}
-            Sophos reports <strong>{sophosUsers === undefined ? "…" : sophosUsers.toLocaleString()}</strong> in use. This report estimates{" "}
+            Sophos reports <strong>{sophosUsers === undefined ? "â€¦" : sophosUsers.toLocaleString()}</strong> in use. This report estimates{" "}
             <strong>{counted.toLocaleString()}</strong>
             {sophosUsers !== undefined && (
               <>
@@ -411,7 +381,7 @@ export default function FinanceEndpointView() {
         rows={rows}
         rowKey={(r) => r.key}
         searchText={searchText}
-        searchPlaceholder="Search hostname, email, group, ID number or name…"
+        searchPlaceholder="Search hostname, email, group, ID number or nameâ€¦"
         filters={filters}
         exportConfig={exportConfig}
         columnToggle
@@ -426,7 +396,7 @@ export default function FinanceEndpointView() {
               title={ready ? `Download ${lines.length.toLocaleString()} people for the rows shown (one row each, all devices in one cell)` : "Still matching devices. Export will be ready in a moment."}
             >
               <IconDownload size={16} />
-              {exportingPeople ? "Exporting…" : "Export by person"}
+              {exportingPeople ? "Exportingâ€¦" : "Export by person"}
             </button>
           );
         }}

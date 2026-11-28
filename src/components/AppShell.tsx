@@ -63,12 +63,13 @@ export default function AppShell({
     router.refresh();
   }
 
-  const link = (href: string, label: string, icon: ReactNode, exact = false) => {
+  const link = (href: string, label: string, icon: ReactNode, exact = false, badge?: { text: string; kind: "active" | "disabled" }) => {
     const active = exact ? pathname === href : pathname.startsWith(href);
     return (
-      <Link href={href} className={`nav-link${active ? " active" : ""}`} title={label}>
+      <Link href={href} className={`nav-link${active ? " active" : ""}`} title={badge ? `${label} (${badge.text})` : label}>
         {icon}
         <span className="nav-label">{label}</span>
+        {badge && <span className={`nav-badge ${badge.kind}`}>{badge.text}</span>}
       </Link>
     );
   };
@@ -106,8 +107,8 @@ export default function AppShell({
         {link("/dashboard/finance/endpoint", "Finance - Endpoint", <IconReport />)}
 
         <div className="nav-section">PRODUCTS</div>
-        {link("/dashboard/endpoint", "Sophos Endpoint", <IconShield />)}
-        {link("/dashboard/encryption", "Device Encryption", <IconLock />)}
+        {link("/dashboard/endpoint", "Sophos Endpoint", <IconShield />, false, { text: "Active", kind: "active" })}
+        {link("/dashboard/encryption", "Device Encryption", <IconLock />, false, { text: "Disabled", kind: "disabled" })}
 
         {isAdmin && (
           <>

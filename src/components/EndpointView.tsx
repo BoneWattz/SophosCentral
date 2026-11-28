@@ -3,14 +3,14 @@
 import { useMemo, useState } from "react";
 import DataTable, { type Column, type ExportConfig, type FilterDef } from "./DataTable";
 import KpiCards from "./KpiCards";
-import UsersWithoutEndpointTable, { type NewUserRow } from "./UsersWithoutEndpointTable";
+import UsersWithoutEndpointTable from "./UsersWithoutEndpointTable";
 import { IconCheckCircle, IconMonitor, IconShield, IconUser, IconXCircle, OsIcon } from "./icons";
 import { useDevices, type Device } from "@/lib/useDevices";
 import { useLicenses } from "@/lib/useLicenses";
 import { lookupPerson, usePeople } from "@/lib/usePeople";
 import { useNinja, type NinjaStatus } from "@/lib/useNinja";
 import { useItEmployees } from "@/lib/useItEmployees";
-import { firstValue, groupByPerson, lowerEmail, ownerIndex } from "@/lib/itMonitoring";
+import { usersWithoutIx } from "@/lib/itMonitoring";
 
 // A device plus its owner's email and group from the Sophos directory (loaded after the table appears).
 type EndpointRow = Device & {
@@ -261,33 +261,14 @@ export default function EndpointView() {
 
   // People from GT - IT Monitoring (newest record first) who have no Sophos device with Intercept X installed.
   // Left out: records marked Deleted, HC status Resigned, or with a licence removal date.
-  const newUserRows = useMemo<NewUserRow[]>(() => {
-    const group = groupByPerson(it.employees);
-    const owner = ownerIndex(group);
-    const covered = new Set<number>();
-    for (const d of rows) {
-      if (d.interceptX?.status !== "installed") continue;
-      const i = d.email ? owner.get(lowerEmail(d.email) ?? "") : undefined;
-      if (i !== undefined) covered.add(i);
-    }
-    const out: NewUserRow[] = [];
-    group.forEach((g, i) => {
-      if (covered.has(i)) return;
-      const status = firstValue(g, "status");
-      if (status === "Deleted" || firstValue(g, "hcStatus") === "Resigned" || firstValue(g, "dateLicenseRemoval")) return;
-      out.push({
-        key: String(g[0].id),
-        idNumber: firstValue(g, "idNumber"),
-        fullName: firstValue(g, "completeName"),
-        email: firstValue(g, "ms365Email"),
-        clientName: firstValue(g, "clientName"),
-        position: firstValue(g, "position"),
-        status,
-        addedAt: g.map((e) => e.createdAt).filter((v): v is string => !!v).sort().at(-1) ?? null,
-      });
-    });
-    return out;
-  }, [it.employees, rows]);
+  const newUserRows = useMemo(
+    () =>
+      usersWithoutIx(
+        it.employees,
+        rows.filter((d) => d.interceptX?.status === "installed").map((d) => d.email)
+      ),
+    [it.employees, rows]
+  );
   const newUsersReady = emailsReady && !it.loading && !devicesState.loading;
   const tableRows = tab === "noEmail" ? noEmailRows : rows;
 
@@ -439,7 +420,7 @@ export default function EndpointView() {
           aria-selected={tab === "newUsers"}
           className={`tab${tab === "newUsers" ? " active" : ""}`}
           onClick={() => setTab("newUsers")}
-          title="People in GT - IT Monitoring with no Sophos device that has Intercept X installed, newest first"
+          title="People in GT - IT Monitoring with no Sophos device that has Intercept X installed, highest ID number (newest hire) first"
         >
           Recently added users without Sophos Endpoint ({newUsersReady ? newUserRows.length.toLocaleString() : "…"})
         </button>
