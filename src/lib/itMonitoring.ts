@@ -79,6 +79,7 @@ export interface NewUserRow {
   clientName: string | null;
   position: string | null;
   status: string | null;
+  addedAt: string | null; // when the record was added here (ISO). Rows imported from the sheet all share the import date.
 }
 
 // People without Intercept X on any device, newest first. The sheet has no "date added" column, so the ID Number
@@ -105,6 +106,7 @@ export function usersWithoutIx(employees: ItRow[], ixEmails: (string | null | un
       clientName: firstValue(g, "clientName"),
       position: firstValue(g, "position"),
       status,
+      addedAt: g.map((e) => e.createdAt).filter((v): v is string => !!v).sort().at(-1) ?? null,
     });
   });
   return out.sort((a, b) => (b.idNumber ?? -1) - (a.idNumber ?? -1));

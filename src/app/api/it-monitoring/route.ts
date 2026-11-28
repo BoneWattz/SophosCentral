@@ -150,7 +150,24 @@ export async function POST(request: Request) {
     const user = await getSessionUser();
     if (!user) return unauthorized();
 
-    const parsed = parseBody((await request.json().catch(() => ({}))) as Record<string, unknown>);
+    const payload = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+
+    // Bulk add (pasted from a spreadsheet): { rows: [...] }. All rows are saved, or none if one is invalid.
+    if (Array.isArray(payload.rows)) {
+      if (payload.rows.length === 0) return bad("There are no rows to save");
+      if (payload.rows.length > 500) return bad("Paste at most 500 rows at a time");
+      const values: Record<string, unknown>[] = [];
+      for (let i = 0; i < payload.rows.length; i++) {
+        const p = parseBody((payload.rows[i] ?? {}) as Record<string, unknown>);
+        if ("error" in p) return bad(`Row ${i + 1}: ${p.error}`);
+        values.push({ ...p.values, created_by: user.email ?? "unknown" });
+      }
+      const { data, error } = await createAdminClient().from("it_monitoring").insert(values).select("*");
+      if (error) return bad(isMissing(error.code) ? TABLE_HINT : error.message);
+      return NextResponse.json({ rows: (data as DbRow[]).map(toRow) }, { status: 201 });
+    }
+
+    const parsed = parseBody(payload);
     if ("error" in parsed) return bad(parsed.error);
 
     const { data, error } = await createAdminClient()

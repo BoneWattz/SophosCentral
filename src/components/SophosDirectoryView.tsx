@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import RemoteTable, { type RemoteColumn } from "./RemoteTable";
+import KpiCards from "./KpiCards";
+import { IconCheckCircle, IconUser, IconUsers } from "./icons";
 import type { ExportColumn } from "@/lib/exportExcel";
 
 type Tab = "users" | "groups";
@@ -86,12 +88,60 @@ const TABS: { key: Tab; label: string; blurb: string }[] = [
   { key: "groups", label: "Groups", blurb: "User groups in Sophos Central" },
 ];
 
+interface DirStats {
+  users: number;
+  groups: number;
+  newestUsers: string[]; // createdAt of the 100 newest users
+}
+
+// Totals for the cards: one tiny request per list, plus the 100 newest users to count recent additions.
+function useDirectoryStats(refresh: number) {
+  const [stats, setStats] = useState<DirStats | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const get = async (qs: string) => {
+      const res = await fetch(`/api/sophos/directory?${qs}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(String(res.status));
+      return res.json();
+    };
+    (async () => {
+      try {
+        const [users, groups] = await Promise.all([
+          get("type=users&page=1&pageSize=100&sort=createdAt:desc"),
+          get("type=groups&page=1&pageSize=1"),
+        ]);
+        if (!cancelled) {
+          setStats({
+            users: users.total,
+            groups: groups.total,
+            newestUsers: (users.items as DirUser[]).map((u) => u.createdAt ?? ""),
+          });
+        }
+      } catch {
+        if (!cancelled) setStats(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [refresh]);
+  return stats;
+}
+
 export default function SophosDirectoryView({ initialTab }: { initialTab: Tab }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   // A tab loads the first time it's opened, then stays mounted (hidden) so its page, sort and search survive switching.
   const [visited, setVisited] = useState<Set<Tab>>(new Set([initialTab]));
   const [refresh, setRefresh] = useState<Record<Tab, number>>({ users: 0, groups: 0 });
   const [errors, setErrors] = useState<Record<Tab, string | null>>({ users: null, groups: null });
+  const stats = useDirectoryStats(refresh.users + refresh.groups);
+
+  // Users created in the last 7 / 30 days, out of the 100 newest (shown as "100+" if all 100 qualify).
+  const recent = (days: number) => {
+    if (!stats) return "—";
+    const n = stats.newestUsers.filter((c) => c && Date.now() - new Date(c).getTime() <= days * 86_400_000).length;
+    return n >= stats.newestUsers.length && n >= 100 ? "100+" : n;
+  };
 
   function selectTab(next: Tab) {
     setTab(next);
@@ -115,6 +165,15 @@ export default function SophosDirectoryView({ initialTab }: { initialTab: Tab })
           </button>
         </div>
       </div>
+
+      <KpiCards
+        items={[
+          { label: "Users", value: stats ? stats.users : "—", tone: "blue", icon: <IconUsers size={84} />, sub: <>synced to Sophos Central</> },
+          { label: "Groups", value: stats ? stats.groups : "—", tone: "purple", icon: <IconUser size={84} />, sub: <>user groups</> },
+          { label: "New users · 7 days", value: recent(7), tone: "teal", icon: <IconCheckCircle size={84} />, sub: <>added this week</> },
+          { label: "New users · 30 days", value: recent(30), tone: "slate", icon: <IconCheckCircle size={84} />, sub: <>added this month</> },
+        ]}
+      />
 
       <div className="tabs" role="tablist">
         {TABS.map((t) => (

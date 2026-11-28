@@ -16,7 +16,7 @@
   --bad-soft: #fee2e2;
   --bad-text: #b91c1c;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --sidebar-w: 218px;
+  --sidebar-w: 248px;
 }
 :root[data-theme="dark"] {
   --bg: #0f1115;
@@ -248,9 +248,25 @@ td.actions-cell { text-align: right; width: 1%; }
 .tone-badge.missing .l { background: #b91c1c; }
 
 /* sidebar status badge */
-.nav-badge { margin-left: auto; padding: 1px 8px; border-radius: 999px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.02em; }
-.nav-badge.active { background: var(--ok-soft); color: var(--ok-text); }
+.nav-link .nav-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nav-badge {
+  flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 999px; font-size: 0.62rem; font-weight: 700; line-height: 1.3; letter-spacing: 0.02em; white-space: nowrap;
+}
+.nav-badge.active { background: #dcfce7; color: #15803d; animation: badge-glow 2s ease-in-out infinite; }
+.nav-badge.active::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: #16a34a; animation: badge-dot 1.6s ease-out infinite;
+}
 .nav-badge.disabled { background: var(--surface-2); color: var(--muted); }
+:root[data-theme="dark"] .nav-badge.active { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+:root[data-theme="dark"] .nav-badge.active::before { background: #4ade80; }
+@keyframes badge-dot {
+  0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.6); }
+  70% { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+}
+@keyframes badge-glow { 50% { filter: brightness(1.08); } }
+@media (prefers-reduced-motion: reduce) { .nav-badge.active, .nav-badge.active::before { animation: none; } }
 .shell.collapsed .nav-badge { display: none; }
 
 /* dashboard layout */
@@ -270,6 +286,11 @@ td.actions-cell { text-align: right; width: 1%; }
 .panel .tab { padding: 8px 14px; font-size: 0.85rem; }
 .panel table { font-size: 0.8rem; }
 .panel-more { align-self: flex-start; }
+.why { font-size: 0.8rem; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+.why summary { cursor: pointer; font-weight: 600; color: var(--accent-text); }
+.why[open] summary { margin-bottom: 8px; }
+.why-list { list-style: none; margin: 6px 0 10px; padding: 0; max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.why-list li { line-height: 1.4; word-break: break-word; }
 
 .os-cell { display: inline-flex; align-items: center; gap: 8px; }
 .os-cell svg { color: var(--muted); flex: none; }

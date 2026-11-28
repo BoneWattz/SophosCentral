@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import DataTable, { type Column, type ExportConfig, type FilterDef } from "./DataTable";
-import type { NewUserRow } from "@/lib/itMonitoring";
+import { formatLongDate, type NewUserRow } from "@/lib/itMonitoring";
 
 const dash = (v: string | number | null) => (v === null || v === "" ? "—" : v);
 
@@ -13,6 +13,7 @@ const columns: Column<NewUserRow>[] = [
   { header: "Client", render: (r) => dash(r.clientName), sort: (r) => r.clientName },
   { header: "Position", render: (r) => dash(r.position), sort: (r) => r.position },
   { header: "Status", render: (r) => dash(r.status), sort: (r) => r.status },
+  { header: "Registered", render: (r) => formatLongDate(r.addedAt), sort: (r) => r.addedAt },
 ];
 
 const exportConfig: ExportConfig<NewUserRow> = {
@@ -24,6 +25,7 @@ const exportConfig: ExportConfig<NewUserRow> = {
     { header: "Client", value: (r) => r.clientName, width: 30 },
     { header: "Position", value: (r) => r.position, width: 28 },
     { header: "Status", value: (r) => r.status, width: 12 },
+    { header: "Registered", value: (r) => (r.addedAt ? new Date(r.addedAt) : null), width: 18 },
   ],
 };
 

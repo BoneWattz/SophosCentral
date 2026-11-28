@@ -8,7 +8,7 @@ import { useDevices } from "@/lib/useDevices";
 import { useLicenses } from "@/lib/useLicenses";
 import { lookupPerson, usePeople } from "@/lib/usePeople";
 import { useItEmployees } from "@/lib/useItEmployees";
-import { firstValue, groupByPerson, lowerEmail, ownerIndex, usersWithoutIx } from "@/lib/itMonitoring";
+import { firstValue, formatLongDate, groupByPerson, lowerEmail, ownerIndex, usersWithoutIx } from "@/lib/itMonitoring";
 import { licenseStates, type LicenseState } from "@/lib/licenseStates";
 
 const num = (n: number) => n.toLocaleString();
@@ -49,7 +49,39 @@ export default function OverviewView() {
     }
     const states = licenseStates(devices, (d) => (d.userId ? lowerEmail(ms365.get(d.id)) ?? `user:${d.userId}` : null));
     const count = (s: LicenseState) => devices.filter((d) => states.get(d.id) === s).length;
-    return { counted: count("counted"), shared: count("shared"), noUser: count("noUser"), noIx: count("noIx"), server: count("server") };
+
+    // Candidates for the difference to Sophos' number.
+    // 1. People with two or more Sophos accounts: counted once here (one MS 365 email), probably once per account by Sophos.
+    const accounts = new Map<string, { email: string; users: Set<string>; hosts: string[] }>();
+    for (const d of devices) {
+      if (d.isServer || !d.userId || d.interceptX?.status !== "installed") continue;
+      const email = lowerEmail(ms365.get(d.id));
+      if (!email) continue;
+      const a = accounts.get(email) ?? { email, users: new Set<string>(), hosts: [] };
+      a.users.add(lowerEmail(lookupPerson(d.userId)?.email) ?? d.userId);
+      a.hosts.push(d.hostname);
+      accounts.set(email, a);
+    }
+    const merged = Array.from(accounts.values())
+      .filter((a) => a.users.size > 1)
+      .sort((a, b) => a.email.localeCompare(b.email))
+      .map((a) => ({ email: a.email, accounts: Array.from(a.users).sort(), hosts: a.hosts.sort() }));
+    // 2. Devices that are in Sophos but never counted.
+    const names = (s: LicenseState) =>
+      devices
+        .filter((d) => states.get(d.id) === s)
+        .map((d) => ({ host: d.hostname, who: lookupPerson(d.userId)?.email ?? null }))
+        .sort((a, b) => a.host.localeCompare(b.host, undefined, { numeric: true }));
+    return {
+      counted: count("counted"),
+      shared: count("shared"),
+      noUser: count("noUser"),
+      noIx: count("noIx"),
+      server: count("server"),
+      merged,
+      noUserDevices: names("noUser"),
+      noIxDevices: names("noIx"),
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [devices, it.employees, people.version]);
 
@@ -202,6 +234,52 @@ export default function OverviewView() {
               </div>
             ))}
           </div>
+          {sophosUsers && ready && diff !== 0 && (
+            <details className="why">
+              <summary>Possible causes of the {diff! > 0 ? "+" : ""}{num(diff!)}</summary>
+              <p className="muted">
+                Sophos publishes no per-user detail, so the exact devices can&apos;t be named. These are the candidates:
+              </p>
+
+              <div className="sum-sub">
+                {num(calc.merged.length)} people with two Sophos accounts ({diff! < 0 ? "Sophos probably counts both" : "counted once here"})
+              </div>
+              <ul className="why-list">
+                {calc.merged.map((m) => (
+                  <li key={m.email}>
+                    <b>{m.email}</b>
+                    <span className="muted"> accounts: {m.accounts.join(", ")}</span>
+                    <br />
+                    <span className="muted">devices: {m.hosts.join(", ")}</span>
+                  </li>
+                ))}
+                {calc.merged.length === 0 && <li className="muted">None</li>}
+              </ul>
+
+              <div className="sum-sub">{num(calc.noUserDevices.length)} devices without a user (never counted)</div>
+              <ul className="why-list">
+                {calc.noUserDevices.map((d) => (
+                  <li key={d.host}>{d.host}</li>
+                ))}
+                {calc.noUserDevices.length === 0 && <li className="muted">None</li>}
+              </ul>
+
+              <div className="sum-sub">{num(calc.noIxDevices.length)} devices with a user but no Intercept X (never counted)</div>
+              <ul className="why-list">
+                {calc.noIxDevices.map((d) => (
+                  <li key={d.host}>
+                    {d.host} <span className="muted">{d.who ?? ""}</span>
+                  </li>
+                ))}
+                {calc.noIxDevices.length === 0 && <li className="muted">None</li>}
+              </ul>
+
+              <p className="muted">
+                Sophos also appears to leave out users whose devices have been idle for months, which lowers its number. The two effects partly cancel out,
+                so the net difference is small.
+              </p>
+            </details>
+          )}
           <Link href="/dashboard/finance/endpoint" className="link-btn">
             Open Finance - Endpoint
           </Link>
@@ -242,13 +320,14 @@ export default function OverviewView() {
                     <th>Full Name</th>
                     <th>Email (MS 365)</th>
                     <th>Client</th>
+                    <th>Registered</th>
                   </tr>
                 </thead>
                 <tbody>
                   {!ready ? (
-                    <tr><td colSpan={4} className="empty">Loading…</td></tr>
+                    <tr><td colSpan={5} className="empty">Loading…</td></tr>
                   ) : newUsers.length === 0 ? (
-                    <tr><td colSpan={4} className="empty">Every active user has a Sophos device</td></tr>
+                    <tr><td colSpan={5} className="empty">Every active user has a Sophos device</td></tr>
                   ) : (
                     newUsers.slice(0, shown).map((u) => (
                       <tr key={u.key}>
@@ -256,6 +335,7 @@ export default function OverviewView() {
                         <td>{u.fullName ?? "—"}</td>
                         <td>{u.email ?? "—"}</td>
                         <td>{u.clientName ?? "—"}</td>
+                        <td>{formatLongDate(u.addedAt)}</td>
                       </tr>
                     ))
                   )}

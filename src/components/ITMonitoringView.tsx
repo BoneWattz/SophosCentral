@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import DataTable, { type Column, type ExportConfig, type FilterDef } from "./DataTable";
-import { IconEdit, IconTrash } from "./icons";
-import { formatLongDate } from "@/lib/itMonitoring";
+import KpiCards from "./KpiCards";
+import PasteRecordsModal from "./PasteRecordsModal";
+import { IconAlert, IconCheckCircle, IconEdit, IconIdCard, IconServer, IconTrash, IconUsers } from "./icons";
+import { formatLongDate, groupByPerson } from "@/lib/itMonitoring";
 import { HC_STATUS_OPTIONS, STATUS_OPTIONS, type ItInput, type ItRow } from "@/lib/itMonitoring";
 
 // Parses a JSON reply; if the server sent something else (e.g. a hosting error page),
@@ -123,6 +125,7 @@ export default function ITMonitoringView() {
   const [message, setMessage] = useState<string | null>(null);
   // null = closed, "new" = adding, a row = editing it
   const [editing, setEditing] = useState<ItRow | "new" | null>(null);
+  const [pasting, setPasting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -210,6 +213,29 @@ export default function ITMonitoringView() {
     [rows]
   );
 
+  const stats = useMemo(() => {
+    const n = (f: (r: ItRow) => boolean) => rows.filter(f).length;
+    const pct = (v: number) => (rows.length ? `${((v / rows.length) * 100).toFixed(1)}%` : "—");
+    const active = n((r) => r.status === "Active");
+    return {
+      people: groupByPerson(rows).length,
+      hcActive: n((r) => r.hcStatus === "Active"),
+      hcResigned: n((r) => r.hcStatus === "Resigned"),
+      active,
+      activePct: pct(active),
+      deleted: n((r) => r.status === "Deleted"),
+      pending: n((r) => r.status === "Pending"),
+      noRecord: n((r) => r.status === "No Record"),
+      removal: n((r) => !!r.dateLicenseRemoval),
+      clients: distinct(rows.map((r) => r.clientName)).length,
+      divisions: distinct(rows.map((r) => r.division)).length,
+      costCenters: distinct(rows.map((r) => r.costCenter)).length,
+      noMs365: n((r) => !r.ms365Email),
+      noSophos: n((r) => !r.sophosEmail),
+    };
+  }, [rows]);
+  const num = (v: number) => v.toLocaleString();
+
   return (
     <>
       <div className="page-head">
@@ -221,6 +247,9 @@ export default function ITMonitoringView() {
           <button className="btn secondary" onClick={load} disabled={loading}>
             {loading ? "Loading…" : "Refresh"}
           </button>
+          <button className="btn secondary" onClick={() => setPasting(true)}>
+            Paste from spreadsheet
+          </button>
           <button className="btn" onClick={() => setEditing("new")}>
             + Add record
           </button>
@@ -229,6 +258,74 @@ export default function ITMonitoringView() {
 
       {error && <p className="error" style={{ marginBottom: 12 }}>{error}</p>}
       {message && <p className="success" style={{ marginBottom: 12 }}>{message}</p>}
+
+      <KpiCards
+        items={[
+          {
+            label: "Records",
+            value: rows.length,
+            tone: "blue",
+            icon: <IconServer size={84} />,
+            sub: <>{num(stats.people)} people</>,
+            footer: (
+              <>
+                HC active <b>{num(stats.hcActive)}</b>
+                <span className="dot">·</span>
+                Resigned <b>{num(stats.hcResigned)}</b>
+              </>
+            ),
+          },
+          {
+            label: "Status active",
+            value: stats.active,
+            tone: "green",
+            icon: <IconCheckCircle size={84} />,
+            sub: <>{stats.activePct} of the records</>,
+            footer: (
+              <>
+                Deleted <b>{num(stats.deleted)}</b>
+                <span className="dot">·</span>
+                Pending <b>{num(stats.pending)}</b>
+                <span className="dot">·</span>
+                No record <b>{num(stats.noRecord)}</b>
+              </>
+            ),
+          },
+          {
+            label: "Licence removal date set",
+            value: stats.removal,
+            tone: "orange",
+            icon: <IconAlert size={84} />,
+            sub: <>licences already removed</>,
+          },
+          {
+            label: "Departments / clients",
+            value: stats.clients,
+            tone: "purple",
+            icon: <IconUsers size={84} />,
+            sub: <>distinct clients</>,
+            footer: (
+              <>
+                Divisions <b>{num(stats.divisions)}</b>
+                <span className="dot">·</span>
+                Cost centers <b>{num(stats.costCenters)}</b>
+              </>
+            ),
+          },
+          {
+            label: "Missing email",
+            value: stats.noMs365,
+            tone: "slate",
+            icon: <IconIdCard size={84} />,
+            sub: <>without an MS 365 email</>,
+            footer: (
+              <>
+                No Sophos email <b>{num(stats.noSophos)}</b>
+              </>
+            ),
+          },
+        ]}
+      />
 
       <DataTable
         columns={columns}
@@ -251,6 +348,19 @@ export default function ITMonitoringView() {
           </>
         )}
       />
+
+      {pasting && (
+        <PasteRecordsModal
+          existing={rows}
+          onClose={() => setPasting(false)}
+          onSaved={(added) => {
+            setPasting(false);
+            setError(null);
+            setMessage(`Added ${added.length} record${added.length === 1 ? "" : "s"} from the spreadsheet`);
+            setRows((all) => [...[...added].reverse(), ...all]);
+          }}
+        />
+      )}
 
       {editing && (
         <RecordModal

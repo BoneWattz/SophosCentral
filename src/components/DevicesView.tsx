@@ -2,6 +2,8 @@
 
 import { useMemo } from "react";
 import DataTable, { type Column, type ExportConfig, type FilterDef } from "./DataTable";
+import KpiCards from "./KpiCards";
+import { IconAlert, IconApple, IconMonitor, IconTerminal, IconWindows, OsIcon } from "./icons";
 import { useDevices, type Device } from "@/lib/useDevices";
 import { lookupPerson, usePeople } from "@/lib/usePeople";
 
@@ -21,7 +23,16 @@ const columns: Column<DeviceRow>[] = [
   { header: "Hostname", render: (d) => d.hostname, sort: (d) => d.hostname },
   { header: "Serial number", render: (d) => d.serialNumber ?? "—", sort: (d) => d.serialNumber },
   { header: "Type", render: (d) => d.type, sort: (d) => d.type },
-  { header: "OS", render: (d) => d.os, sort: (d) => d.os },
+  {
+    header: "OS",
+    render: (d) => (
+      <span className="os-cell">
+        <OsIcon os={d.os} platform={d.platform} />
+        {d.os}
+      </span>
+    ),
+    sort: (d) => d.os,
+  },
   { header: "User", render: (d) => d.user ?? "—", sort: (d) => d.user },
   {
     header: "Email",
@@ -123,6 +134,39 @@ export default function DevicesView({ initialQuery }: { initialQuery: string }) 
   );
 
   const healthOptions = useMemo(() => distinct(rows.map((d) => d.health)), [rows]);
+
+  // Summary cards
+  const stats = useMemo(() => {
+    const family = (d: Device) => {
+      const s = `${d.os} ${d.platform}`.toLowerCase();
+      return s.includes("windows") ? "windows" : /mac|darwin/.test(s) ? "mac" : "other";
+    };
+    const of = (f: string) => devices.filter((d) => family(d) === f);
+    const online = (l: Device[]) => l.filter((d) => d.online === true).length;
+    const offline = (l: Device[]) => l.filter((d) => d.online === false).length;
+    const attention = devices.filter((d) => d.health !== "good");
+    return {
+      windows: of("windows"),
+      mac: of("mac"),
+      other: of("other"),
+      online,
+      offline,
+      attention,
+      bad: attention.filter((d) => d.health === "bad").length,
+      suspicious: attention.filter((d) => d.health === "suspicious").length,
+      unknown: attention.filter((d) => d.health !== "bad" && d.health !== "suspicious").length,
+      servers: devices.filter((d) => d.isServer).length,
+    };
+  }, [devices]);
+  const num = (n: number) => n.toLocaleString();
+  const onOff = (l: Device[]) => (
+    <>
+      Online <b>{num(stats.online(l))}</b>
+      <span className="dot">·</span>
+      Offline <b>{num(stats.offline(l))}</b>
+    </>
+  );
+  const pct = (n: number) => (devices.length ? `${((n / devices.length) * 100).toFixed(1)}%` : "—");
 
   const filters = useMemo<FilterDef<DeviceRow>[]>(
     () => [
@@ -226,6 +270,31 @@ export default function DevicesView({ initialQuery }: { initialQuery: string }) 
           </button>
         </p>
       )}
+
+      <KpiCards
+        items={[
+          { label: "Total devices", value: devices.length, tone: "blue", icon: <IconMonitor size={84} />, sub: <>{num(stats.servers)} servers</>, footer: onOff(devices) },
+          { label: "Windows", value: stats.windows.length, tone: "teal", icon: <IconWindows size={84} />, sub: <>{pct(stats.windows.length)} of the fleet</>, footer: onOff(stats.windows) },
+          { label: "macOS", value: stats.mac.length, tone: "purple", icon: <IconApple size={84} />, sub: <>{pct(stats.mac.length)} of the fleet</>, footer: onOff(stats.mac) },
+          { label: "Linux / other", value: stats.other.length, tone: "slate", icon: <IconTerminal size={84} />, sub: <>{pct(stats.other.length)} of the fleet</>, footer: onOff(stats.other) },
+          {
+            label: "Needs attention",
+            value: stats.attention.length,
+            tone: "orange",
+            icon: <IconAlert size={84} />,
+            sub: <>health is not good</>,
+            footer: (
+              <>
+                Bad <b>{num(stats.bad)}</b>
+                <span className="dot">·</span>
+                Suspicious <b>{num(stats.suspicious)}</b>
+                <span className="dot">·</span>
+                Unknown <b>{num(stats.unknown)}</b>
+              </>
+            ),
+          },
+        ]}
+      />
 
       <DataTable
         columns={columns}
