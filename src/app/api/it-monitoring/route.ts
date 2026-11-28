@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient, getSessionUser } from "@/lib/supabase/admin";
-import { composeCompleteName } from "@/lib/hc";
+import { composeCompleteName } from "@/lib/itMonitoring";
 import { HC_STATUS_OPTIONS, STATUS_OPTIONS, type ItRow } from "@/lib/itMonitoring";
 
 export const dynamic = "force-dynamic";
@@ -34,9 +34,11 @@ interface DbRow {
   remarks: string | null;
   hc_status: string | null;
   date_license_removal: string | null;
+  created_at: string | null;
 }
 
 const toRow = (r: DbRow): ItRow => ({
+  createdAt: r.created_at,
   id: r.id,
   idNumber: r.id_number,
   ms365Email: r.ms365_email,

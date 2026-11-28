@@ -8,7 +8,6 @@
     "start": "next start",
     "lint": "next lint",
     "seed-admin": "node --env-file=.env.local scripts/seed-admin.mjs",
-    "import-hc": "node --env-file=.env.local scripts/import-hc.mjs",
     "import-it": "node --env-file=.env.local scripts/import-it-monitoring.mjs"
   },
   "dependencies": {

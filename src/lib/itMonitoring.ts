@@ -17,6 +17,7 @@ export interface ItRow {
   remarks: string | null;
   hcStatus: string | null;
   dateLicenseRemoval: string | null; // YYYY-MM-DD
+  createdAt: string | null; // when the record was added (ISO timestamp)
 }
 
 // The drop-down lists the Excel sheet uses.
@@ -25,10 +26,31 @@ export const HC_STATUS_OPTIONS = ["Active", "Resigned"];
 
 // What the form sends: every field as text.
 export type ItInput = {
-  [K in keyof Omit<ItRow, "id">]: string;
+  [K in keyof Omit<ItRow, "id" | "createdAt">]: string;
 };
 
-export const lowerEmail = (v: string | null | undefined) => v?.trim().toLowerCase() || null;
+// "2026-10-10" -> "October 10, 2026". Parsed as UTC so the day never shifts with the viewer's timezone.
+export function formatLongDate(date: string | null | undefined): string {
+  if (!date) return "—";
+  const d = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+}
+
+export function composeCompleteName(p: {
+  firstName?: string | null;
+  middleName?: string | null;
+  familyName?: string | null;
+  nameExtension?: string | null;
+}): string {
+  const middleInitial = p.middleName?.trim() ? `${p.middleName.trim()[0].toUpperCase()}.` : "";
+  return [p.firstName, middleInitial, p.familyName, p.nameExtension]
+    .map((s) => (s ?? "").trim())
+    .filter(Boolean)
+    .join(" ");
+}
+
+export const lowerEmail =(v: string | null | undefined) => v?.trim().toLowerCase() || null;
 
 // The sheet can hold the same person more than once (same MS 365 email, sometimes a different Sophos email).
 // Groups such records together, keeping the sheet order (newest first) of each person's first record.

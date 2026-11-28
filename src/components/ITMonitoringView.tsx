@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { useRouter } from "next/navigation";
 import DataTable, { type Column, type ExportConfig, type FilterDef } from "./DataTable";
 import { IconEdit, IconTrash } from "./icons";
-import { formatLongDate } from "@/lib/hc";
+import { formatLongDate } from "@/lib/itMonitoring";
 import { HC_STATUS_OPTIONS, STATUS_OPTIONS, type ItInput, type ItRow } from "@/lib/itMonitoring";
 
 // Parses a JSON reply; if the server sent something else (e.g. a hosting error page),

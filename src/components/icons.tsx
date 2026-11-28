@@ -94,3 +94,24 @@ export const IconReport = ({ size }: { size?: number }) => (
 export const IconColumns = ({ size }: { size?: number }) => (
   <Svg size={size}><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M9.5 5v14M14.5 5v14" /></Svg>
 );
+export const IconWindows = ({ size }: { size?: number }) => (
+  <Svg size={size}><rect x="3" y="3" width="8" height="8" rx="1" fill="currentColor" /><rect x="13" y="3" width="8" height="8" rx="1" fill="currentColor" /><rect x="3" y="13" width="8" height="8" rx="1" fill="currentColor" /><rect x="13" y="13" width="8" height="8" rx="1" fill="currentColor" /></Svg>
+);
+export const IconApple = ({ size }: { size?: number }) => (
+  <Svg size={size}><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06z" /><path d="M10 2c1 .5 2 2 2 5" /></Svg>
+);
+export const IconTerminal = ({ size }: { size?: number }) => (
+  <Svg size={size}><path d="M4 17l6-6-6-6M12 19h8" /></Svg>
+);
+export const IconUserPlus = ({ size }: { size?: number }) => (
+  <Svg size={size}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.5 3.2-5.5 6.5-5.5s5.9 2 6.5 5.5M19 8v6M16 11h6" /></Svg>
+);
+
+// Picks the icon that matches an operating system name or Sophos platform value.
+export function OsIcon({ os, platform, size = 15 }: { os?: string | null; platform?: string | null; size?: number }) {
+  const s = `${os ?? ""} ${platform ?? ""}`.toLowerCase();
+  if (s.includes("windows")) return <IconWindows size={size} />;
+  if (/mac|darwin|ios/.test(s)) return <IconApple size={size} />;
+  if (/linux|ubuntu|debian|centos|red hat|rhel|fedora|suse/.test(s)) return <IconTerminal size={size} />;
+  return <IconMonitor size={size} />;
+}
