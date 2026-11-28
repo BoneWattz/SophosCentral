@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useMemo, useState } from "react";
 import { downloadXlsx } from "@/lib/exportExcel";
@@ -47,8 +47,8 @@ const MATCH_LABEL: Record<Match, string> = {
   noEmail: "No Sophos email",
 };
 
-const dash = (v: string | number | null) => (v === null || v === "" ? "â€”" : v);
-const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "â€”");
+const dash = (v: string | number | null) => (v === null || v === "" ? "—" : v);
+const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
 const toDate = (iso: string | null) => (iso ? new Date(iso) : null);
 const timestamp = (iso: string | null) => (iso ? new Date(iso).getTime() : null);
 const distinct = (values: string[]) => Array.from(new Set(values)).sort((a, b) => a.localeCompare(b));
@@ -60,14 +60,14 @@ const columns: Column<Row>[] = [
   { header: "Hostname", render: (r) => r.hostname, sort: (r) => r.hostname },
   {
     header: "Sophos Email",
-    render: (r) => r.sophosEmail ?? (r.pending ? <span className="muted">â€¦</span> : "â€”"),
+    render: (r) => r.sophosEmail ?? (r.pending ? <span className="muted">…</span> : "—"),
     sort: (r) => r.sophosEmail,
   },
   {
     header: "MS 365 Email",
     render: (r) =>
       !r.ms365Email ? (
-        "â€”"
+        "—"
       ) : r.match === "temporary" ? (
         <>
           {r.ms365Email} <span className="badge warn" title="Not in GT - IT Monitoring. Copied from the Sophos email for now.">Temporary</span>
@@ -87,15 +87,15 @@ const columns: Column<Row>[] = [
           </span>
         ))
       ) : r.pending ? (
-        <span className="muted">â€¦</span>
+        <span className="muted">…</span>
       ) : (
-        "â€”"
+        "—"
       ),
     sort: (r) => r.groups.join(", "),
   },
   { header: "ID Number", render: (r) => dash(r.idNumber), sort: (r) => r.idNumber },
   { header: "Full Name", render: (r) => dash(r.fullName), sort: (r) => r.fullName },
-  { header: "Intercept X version", render: (r) => r.ixVersion ?? "â€”", sort: (r) => r.ixVersion },
+  { header: "Intercept X version", render: (r) => r.ixVersion ?? "—", sort: (r) => r.ixVersion },
   {
     header: "Intercept X",
     render: (r) => <span className={`badge ${r.ixStatus === "installed" ? "good" : r.ixStatus === "notInstalled" ? "bad" : ""}`}>{installLabel(r.ixStatus)}</span>,
@@ -104,7 +104,7 @@ const columns: Column<Row>[] = [
   { header: "Health", render: (r) => <span className={`badge ${r.health}`}>{r.health}</span>, sort: (r) => r.health },
   {
     header: "Online",
-    render: (r) => (r.online === null ? "â€”" : <span className={`badge ${r.online ? "good" : ""}`}>{r.online ? "Online" : "Offline"}</span>),
+    render: (r) => (r.online === null ? "—" : <span className={`badge ${r.online ? "good" : ""}`}>{r.online ? "Online" : "Offline"}</span>),
     sort: (r) => r.online,
   },
   { header: "Registered", render: (r) => fmtDate(r.registeredAt), sort: (r) => timestamp(r.registeredAt) },
@@ -319,8 +319,8 @@ export default function FinanceEndpointView() {
           <h1>Finance - Sophos Endpoint</h1>
           <p className="muted">
             {ready
-              ? `${rows.length.toLocaleString()} devices Â· ${matched.toLocaleString()} matched to GT - IT Monitoring Â· ${temporary.toLocaleString()} with a temporary MS 365 email`
-              : "Matching Sophos devices to GT - IT Monitoringâ€¦"}
+              ? `${rows.length.toLocaleString()} devices · ${matched.toLocaleString()} matched to GT - IT Monitoring · ${temporary.toLocaleString()} with a temporary MS 365 email`
+              : "Matching Sophos devices to GT - IT Monitoring…"}
           </p>
         </div>
         <div className="actions">
@@ -333,7 +333,7 @@ export default function FinanceEndpointView() {
               it.reload();
             }}
           >
-            {loading ? "Loadingâ€¦" : "Refresh"}
+            {loading ? "Loading…" : "Refresh"}
           </button>
         </div>
       </div>
@@ -352,7 +352,7 @@ export default function FinanceEndpointView() {
         <div className="card" style={{ padding: 16, marginBottom: 16, display: "flex", flexDirection: "column", gap: 8 }}>
           <div>
             <strong>Sophos Endpoint - User licence:</strong>{" "}
-            Sophos reports <strong>{sophosUsers === undefined ? "â€¦" : sophosUsers.toLocaleString()}</strong> in use. This report estimates{" "}
+            Sophos reports <strong>{sophosUsers === undefined ? "…" : sophosUsers.toLocaleString()}</strong> in use. This report estimates{" "}
             <strong>{counted.toLocaleString()}</strong>
             {sophosUsers !== undefined && (
               <>
@@ -381,7 +381,7 @@ export default function FinanceEndpointView() {
         rows={rows}
         rowKey={(r) => r.key}
         searchText={searchText}
-        searchPlaceholder="Search hostname, email, group, ID number or nameâ€¦"
+        searchPlaceholder="Search hostname, email, group, ID number or name…"
         filters={filters}
         exportConfig={exportConfig}
         columnToggle
@@ -396,7 +396,7 @@ export default function FinanceEndpointView() {
               title={ready ? `Download ${lines.length.toLocaleString()} people for the rows shown (one row each, all devices in one cell)` : "Still matching devices. Export will be ready in a moment."}
             >
               <IconDownload size={16} />
-              {exportingPeople ? "Exportingâ€¦" : "Export by person"}
+              {exportingPeople ? "Exporting…" : "Export by person"}
             </button>
           );
         }}

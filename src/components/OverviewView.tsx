@@ -3,16 +3,19 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import KpiCards, { type Kpi } from "./KpiCards";
-import { IconAlert, IconCheckCircle, IconMonitor, IconShield, IconUser, IconXCircle, OsIcon } from "./icons";
+import UsersWithoutEndpointTable from "./UsersWithoutEndpointTable";
+import NoUserDevicesTable from "./NoUserDevicesTable";
+import { IconAlert, IconCheckCircle, IconMonitor, IconShield, IconUser, IconXCircle } from "./icons";
 import { useDevices } from "@/lib/useDevices";
 import { useLicenses } from "@/lib/useLicenses";
 import { lookupPerson, usePeople } from "@/lib/usePeople";
 import { useItEmployees } from "@/lib/useItEmployees";
-import { firstValue, formatLongDate, groupByPerson, lowerEmail, ownerIndex, usersWithoutIx } from "@/lib/itMonitoring";
+import { firstValue, groupByPerson, lowerEmail, ownerIndex } from "@/lib/itMonitoring";
+import { useDirectoryUsers } from "@/lib/useDirectoryUsers";
+import { devicesWithoutUser, usersWithoutEndpoint } from "@/lib/recent";
 import { licenseStates, type LicenseState } from "@/lib/licenseStates";
 
 const num = (n: number) => n.toLocaleString();
-const PAGE = 10;
 
 const HEALTH: Record<string, { tone: Kpi["tone"]; icon: Kpi["icon"]; label: string }> = {
   good: { tone: "green", icon: <IconCheckCircle size={84} />, label: "Good" },
@@ -90,20 +93,14 @@ export default function OverviewView() {
   const distinctUsers = new Set(withIx.filter((d) => d.userId).map((d) => d.userId)).size;
   const diff = sophosUsers ? calc.counted - sophosUsers.count : null;
 
-  // Right panel: two lists, one tab each.
+  // Right side: Users & Groups compared with the endpoints (one tab each).
   const [tab, setTab] = useState<"users" | "devices">("users");
-  const [shown, setShown] = useState(PAGE);
-  const newUsers = useMemo(
-    () => usersWithoutIx(it.employees, withIx.map((d) => lookupPerson(d.userId)?.email)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [it.employees, devices, people.version]
-  );
+  const dir = useDirectoryUsers();
+  const newUsers = useMemo(() => usersWithoutEndpoint(dir.users, devices, it.employees), [dir.users, devices, it.employees]);
+  const usersReady = !dir.loading && !it.loading && !devicesState.loading;
   const noUserDevices = useMemo(
-    () =>
-      devices
-        .filter((d) => !d.userId)
-        .sort((a, b) => (b.registeredAt ? new Date(b.registeredAt).getTime() : 0) - (a.registeredAt ? new Date(a.registeredAt).getTime() : 0)),
-    [devices]
+    () => devicesWithoutUser(devices, dir.loading || dir.error ? null : new Set(dir.users.map((u) => u.id))),
+    [devices, dir.users, dir.loading, dir.error]
   );
 
   const health = data?.summary.byHealth ?? {};
@@ -285,114 +282,27 @@ export default function OverviewView() {
           </Link>
         </section>
 
-        <section className="card panel">
+        <div className="dash-right">
           <div className="tabs" role="tablist">
-            <button
-              role="tab"
-              aria-selected={tab === "users"}
-              className={`tab${tab === "users" ? " active" : ""}`}
-              onClick={() => {
-                setTab("users");
-                setShown(PAGE);
-              }}
-            >
-              Recently added users without Sophos ({ready ? num(newUsers.length) : "…"})
+            <button role="tab" aria-selected={tab === "users"} className={`tab${tab === "users" ? " active" : ""}`} onClick={() => setTab("users")}>
+              Recently added users without Sophos ({usersReady ? num(newUsers.length) : "…"})
             </button>
-            <button
-              role="tab"
-              aria-selected={tab === "devices"}
-              className={`tab${tab === "devices" ? " active" : ""}`}
-              onClick={() => {
-                setTab("devices");
-                setShown(PAGE);
-              }}
-            >
+            <button role="tab" aria-selected={tab === "devices"} className={`tab${tab === "devices" ? " active" : ""}`} onClick={() => setTab("devices")}>
               Recently added devices without user ({devicesState.loading ? "…" : num(noUserDevices.length)})
             </button>
           </div>
-
-          <div className="table-wrap">
-            {tab === "users" ? (
-              <table>
-                <thead>
-                  <tr>
-                    <th>ID Number</th>
-                    <th>Full Name</th>
-                    <th>Email (MS 365)</th>
-                    <th>Client</th>
-                    <th>Registered</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {!ready ? (
-                    <tr><td colSpan={5} className="empty">Loading…</td></tr>
-                  ) : newUsers.length === 0 ? (
-                    <tr><td colSpan={5} className="empty">Every active user has a Sophos device</td></tr>
-                  ) : (
-                    newUsers.slice(0, shown).map((u) => (
-                      <tr key={u.key}>
-                        <td>{u.idNumber ?? "—"}</td>
-                        <td>{u.fullName ?? "—"}</td>
-                        <td>{u.email ?? "—"}</td>
-                        <td>{u.clientName ?? "—"}</td>
-                        <td>{formatLongDate(u.addedAt)}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            ) : (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Hostname</th>
-                    <th>OS</th>
-                    <th>Intercept X</th>
-                    <th>Online</th>
-                    <th>Registered</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {devicesState.loading ? (
-                    <tr><td colSpan={5} className="empty">Loading…</td></tr>
-                  ) : noUserDevices.length === 0 ? (
-                    <tr><td colSpan={5} className="empty">Every device has a user</td></tr>
-                  ) : (
-                    noUserDevices.slice(0, shown).map((d) => (
-                      <tr key={d.id}>
-                        <td>{d.hostname}</td>
-                        <td>
-                          <span className="os-cell">
-                            <OsIcon os={d.os} platform={d.platform} />
-                            {d.os}
-                          </span>
-                        </td>
-                        <td>
-                          <span className={`badge ${d.interceptX?.status === "installed" ? "good" : d.interceptX?.status === "notInstalled" ? "bad" : ""}`}>
-                            {d.interceptX?.status === "installed" ? "Installed" : d.interceptX?.status === "notInstalled" ? "Not installed" : "Unknown"}
-                          </span>
-                        </td>
-                        <td>{d.online === null ? "—" : <span className={`badge ${d.online ? "good" : ""}`}>{d.online ? "Online" : "Offline"}</span>}</td>
-                        <td>{d.registeredAt ? new Date(d.registeredAt).toLocaleDateString() : "—"}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            )}
-          </div>
-
-          {total > shown && (
-            <button className="btn secondary panel-more" onClick={() => setShown((s) => s + PAGE)}>
-              Show {Math.min(PAGE, total - shown)} more (showing {shown} of {num(total)})
-            </button>
+          {(dir.error || it.error) && <p className="error" style={{ marginBottom: 12 }}>{dir.error ?? it.error}</p>}
+          {tab === "users" ? (
+            <UsersWithoutEndpointTable rows={newUsers} loading={!usersReady} />
+          ) : (
+            <NoUserDevicesTable rows={noUserDevices} loading={devicesState.loading || dir.loading} />
           )}
-          <p className="muted" style={{ fontSize: "0.75rem" }}>
+          <p className="muted" style={{ fontSize: "0.75rem", marginTop: 8 }}>
             {tab === "users"
-              ? "People in GT - IT Monitoring with no Intercept X device, highest ID number (newest hire) first."
-              : "Sophos devices with no associated user, newest registration first."}
+              ? "Users & Groups compared with the endpoints: Sophos Central users with no Intercept X device. Registered is when the user was added to Sophos Central."
+              : "Devices with no user assigned, or whose user is not in Users & Groups, newest registration first."}
           </p>
-        </section>
+        </div>
       </div>
     </>
   );

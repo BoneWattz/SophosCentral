@@ -7,6 +7,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconGrid,
+  IconInfo,
   IconLock,
   IconMonitor,
   IconMoon,
@@ -35,6 +36,25 @@ export default function AppShell({
   const [dark, setDark] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [confirmOut, setConfirmOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // The login page leaves a flag so a "signed in" toast shows here once, after the redirect.
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("login-toast")) {
+        sessionStorage.removeItem("login-toast");
+        setToast(`Signed in as ${email}`);
+      }
+    } catch {}
+  }, [email]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4500);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   // Restore the saved theme (storage can be unavailable, so never let it throw).
   useEffect(() => {
@@ -58,9 +78,13 @@ export default function AppShell({
   }
 
   async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.replace("/login");
-    router.refresh();
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      router.replace("/login");
+      router.refresh();
+    }
   }
 
   const link = (href: string, label: string, icon: ReactNode, exact = false, badge?: { text: string; kind: "active" | "disabled" }) => {
@@ -110,12 +134,21 @@ export default function AppShell({
         {link("/dashboard/endpoint", "Sophos Endpoint", <IconShield />, false, { text: "Active", kind: "active" })}
         {link("/dashboard/encryption", "Device Encryption", <IconLock />, false, { text: "Disabled", kind: "disabled" })}
 
+        <div className="nav-section">INFO</div>
+        {link("/dashboard/about", "About", <IconInfo />)}
+
         {isAdmin && (
           <>
             <div className="nav-section">ADMIN</div>
             {link("/dashboard/users", "Users", <IconUsers />)}
           </>
         )}
+
+        <div className="brand-card">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/goteam-logo.png" alt="GoTeam – AI-Powered People" />
+          <small>Data Analysis · Internal use only</small>
+        </div>
       </aside>
 
       <div className="main">
@@ -143,7 +176,14 @@ export default function AppShell({
             {menuOpen && (
               <div className="menu">
                 <div className="menu-email">{email}</div>
-                <button onClick={logout}>Sign out</button>
+                <button
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setConfirmOut(true);
+                  }}
+                >
+                  Sign out
+                </button>
               </div>
             )}
           </div>
@@ -151,6 +191,36 @@ export default function AppShell({
 
         <main className="content">{children}</main>
       </div>
+
+      {toast && (
+        <div className="toast" role="status" aria-live="polite">
+          <span className="toast-icon">✓</span>
+          <div>
+            <strong>Login successful</strong>
+            <div className="muted">{toast}</div>
+          </div>
+          <button className="icon-btn" onClick={() => setToast(null)} aria-label="Dismiss">
+            ×
+          </button>
+        </div>
+      )}
+
+      {confirmOut && (
+        <div className="overlay" onClick={() => !signingOut && setConfirmOut(false)}>
+          <div className="card modal" role="alertdialog" aria-modal="true" aria-labelledby="signout-title" onClick={(e) => e.stopPropagation()}>
+            <h2 id="signout-title">Sign out?</h2>
+            <p className="muted">You&apos;ll need to sign in again to use the dashboard.</p>
+            <div className="row">
+              <button className="btn secondary" onClick={() => setConfirmOut(false)} disabled={signingOut} autoFocus>
+                Stay signed in
+              </button>
+              <button className="btn" onClick={logout} disabled={signingOut}>
+                {signingOut ? "Signing out…" : "Sign out"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

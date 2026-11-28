@@ -70,48 +70,6 @@ export function firstValue<K extends keyof ItRow>(group: ItRow[], key: K): ItRow
   return group.map((e) => e[key]).find((v) => v !== null && v !== "") ?? null;
 }
 
-// A person from GT - IT Monitoring who has no Sophos device with Intercept X installed.
-export interface NewUserRow {
-  key: string;
-  idNumber: number | null;
-  fullName: string | null;
-  email: string | null; // MS 365 email
-  clientName: string | null;
-  position: string | null;
-  status: string | null;
-  addedAt: string | null; // when the record was added here (ISO). Rows imported from the sheet all share the import date.
-}
-
-// People without Intercept X on any device, newest first. The sheet has no "date added" column, so the ID Number
-// (assigned in order of hiring) is what says who is recent. `ixEmails` are the owners' emails of every device with
-// Intercept X installed. Records marked Deleted, HC status Resigned, or with a licence removal date are left out.
-export function usersWithoutIx(employees: ItRow[], ixEmails: (string | null | undefined)[]): NewUserRow[] {
-  const group = groupByPerson(employees);
-  const owner = ownerIndex(group);
-  const covered = new Set<number>();
-  for (const e of ixEmails) {
-    const i = owner.get(lowerEmail(e) ?? "");
-    if (i !== undefined) covered.add(i);
-  }
-  const out: NewUserRow[] = [];
-  group.forEach((g, i) => {
-    if (covered.has(i)) return;
-    const status = firstValue(g, "status");
-    if (status === "Deleted" || firstValue(g, "hcStatus") === "Resigned" || firstValue(g, "dateLicenseRemoval")) return;
-    out.push({
-      key: String(g[0].id),
-      idNumber: firstValue(g, "idNumber"),
-      fullName: firstValue(g, "completeName"),
-      email: firstValue(g, "ms365Email"),
-      clientName: firstValue(g, "clientName"),
-      position: firstValue(g, "position"),
-      status,
-      addedAt: g.map((e) => e.createdAt).filter((v): v is string => !!v).sort().at(-1) ?? null,
-    });
-  });
-  return out.sort((a, b) => (b.idNumber ?? -1) - (a.idNumber ?? -1));
-}
-
 // email (MS 365 or Sophos, any record of the person) -> index of the person owning it. MS 365 emails take priority.
 export function ownerIndex(people: ItRow[][]): Map<string, number> {
   const owner = new Map<string, number>();

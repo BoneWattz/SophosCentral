@@ -4,13 +4,15 @@ import { useMemo, useState } from "react";
 import DataTable, { type Column, type ExportConfig, type FilterDef } from "./DataTable";
 import KpiCards from "./KpiCards";
 import UsersWithoutEndpointTable from "./UsersWithoutEndpointTable";
+import NoUserDevicesTable from "./NoUserDevicesTable";
 import { IconCheckCircle, IconMonitor, IconShield, IconUser, IconXCircle, OsIcon } from "./icons";
 import { useDevices, type Device } from "@/lib/useDevices";
 import { useLicenses } from "@/lib/useLicenses";
 import { lookupPerson, usePeople } from "@/lib/usePeople";
 import { useNinja, type NinjaStatus } from "@/lib/useNinja";
 import { useItEmployees } from "@/lib/useItEmployees";
-import { usersWithoutIx } from "@/lib/itMonitoring";
+import { useDirectoryUsers } from "@/lib/useDirectoryUsers";
+import { devicesWithoutUser, usersWithoutEndpoint } from "@/lib/recent";
 
 // A device plus its owner's email and group from the Sophos directory (loaded after the table appears).
 type EndpointRow = Device & {
@@ -255,21 +257,18 @@ export default function EndpointView() {
 
   // "Without email": no owner on the device, or the owner has no email in the Sophos directory.
   // Only counted once emails have finished loading, otherwise devices still waiting would be included.
-  const [tab, setTab] = useState<"all" | "noEmail" | "newUsers">("all");
+  const [tab, setTab] = useState<"all" | "noEmail" | "newUsers" | "noUser">("all");
   const noEmailRows = useMemo(() => rows.filter((d) => !d.email && !d.personPending), [rows]);
   const emailsReady = !people.loading;
 
-  // People from GT - IT Monitoring (newest record first) who have no Sophos device with Intercept X installed.
-  // Left out: records marked Deleted, HC status Resigned, or with a licence removal date.
-  const newUserRows = useMemo(
-    () =>
-      usersWithoutIx(
-        it.employees,
-        rows.filter((d) => d.interceptX?.status === "installed").map((d) => d.email)
-      ),
-    [it.employees, rows]
+  // Users & Groups compared with the endpoints. Registered = when the user was added to Sophos Central.
+  const dir = useDirectoryUsers();
+  const newUserRows = useMemo(() => usersWithoutEndpoint(dir.users, devices, it.employees), [dir.users, devices, it.employees]);
+  const newUsersReady = !dir.loading && !it.loading && !devicesState.loading;
+  const noUserRows = useMemo(
+    () => devicesWithoutUser(devices, dir.loading || dir.error ? null : new Set(dir.users.map((u) => u.id))),
+    [devices, dir.users, dir.loading, dir.error]
   );
-  const newUsersReady = emailsReady && !it.loading && !devicesState.loading;
   const tableRows = tab === "noEmail" ? noEmailRows : rows;
 
   const exportConfig = useMemo<ExportConfig<EndpointRow>>(
@@ -302,6 +301,7 @@ export default function EndpointView() {
               licensesState.reload();
               ninja.reload();
               it.reload();
+              dir.reload();
             }}
           >
             {loading ? "Refreshing…" : "Refresh"}
@@ -420,16 +420,30 @@ export default function EndpointView() {
           aria-selected={tab === "newUsers"}
           className={`tab${tab === "newUsers" ? " active" : ""}`}
           onClick={() => setTab("newUsers")}
-          title="People in GT - IT Monitoring with no Sophos device that has Intercept X installed, highest ID number (newest hire) first"
+          title="Users & Groups users with no device that has Intercept X installed, newest first"
         >
           Recently added users without Sophos Endpoint ({newUsersReady ? newUserRows.length.toLocaleString() : "…"})
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === "noUser"}
+          className={`tab${tab === "noUser" ? " active" : ""}`}
+          onClick={() => setTab("noUser")}
+          title="Devices with no user assigned, or whose user is not in Users & Groups, newest first"
+        >
+          Recently added devices without user ({devicesState.loading ? "…" : noUserRows.length.toLocaleString()})
         </button>
       </div>
 
       {tab === "newUsers" ? (
         <>
-          {it.error && <p className="error" style={{ marginBottom: 12 }}>{it.error}</p>}
+          {(dir.error || it.error) && <p className="error" style={{ marginBottom: 12 }}>{dir.error ?? it.error}</p>}
           <UsersWithoutEndpointTable rows={newUserRows} loading={!newUsersReady} />
+        </>
+      ) : tab === "noUser" ? (
+        <>
+          {dir.error && <p className="error" style={{ marginBottom: 12 }}>{dir.error}</p>}
+          <NoUserDevicesTable rows={noUserRows} loading={devicesState.loading || dir.loading} />
         </>
       ) : (
         <DataTable

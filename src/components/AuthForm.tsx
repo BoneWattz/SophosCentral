@@ -28,6 +28,9 @@ export default function AuthForm() {
         return;
       }
 
+      try {
+        sessionStorage.setItem("login-toast", "1"); // shown once by the dashboard after the redirect
+      } catch {}
       router.replace("/dashboard");
       router.refresh();
     } catch {

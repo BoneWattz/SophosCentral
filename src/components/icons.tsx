@@ -115,3 +115,6 @@ export function OsIcon({ os, platform, size = 15 }: { os?: string | null; platfo
   if (/linux|ubuntu|debian|centos|red hat|rhel|fedora|suse/.test(s)) return <IconTerminal size={size} />;
   return <IconMonitor size={size} />;
 }
+export const IconInfo = ({ size }: { size?: number }) => (
+  <Svg size={size}><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></Svg>
+);
