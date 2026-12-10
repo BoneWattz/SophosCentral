@@ -90,7 +90,7 @@ export default function AppShell({
     }
   }
 
-  const link = (href: string, label: string, icon: ReactNode, exact = false, badge?: { text: string; kind: "active" | "disabled" }) => {
+  const link = (href: string, label: string, icon: ReactNode, exact = false, badge?: { text: string; kind: "active" | "disabled" | "api" | "database" }) => {
     const active = exact ? pathname === href : pathname.startsWith(href);
     return (
       <Link href={href} className={`nav-link${active ? " active" : ""}`} title={badge ? `${label} (${badge.text})` : label}>
@@ -125,9 +125,9 @@ export default function AppShell({
         {link("/dashboard", "Dashboard", <IconGrid />, true)}
 
         <div className="nav-section">GENERAL</div>
-        {link("/dashboard/devices", "Devices", <IconMonitor />)}
-        {link("/dashboard/it-monitoring", "GT - IT Monitoring", <IconServer />)}
-        {link("/dashboard/sophos", "Users & Groups", <IconUsers />)}
+        {link("/dashboard/devices", "Devices", <IconMonitor />, false, { text: "API", kind: "api" })}
+        {link("/dashboard/it-monitoring", "GT - IT Monitoring", <IconServer />, false, { text: "Database", kind: "database" })}
+        {link("/dashboard/sophos", "Users & Groups", <IconUsers />, false, { text: "API", kind: "api" })}
 
         <div className="nav-section">REPORT</div>
         {link("/dashboard/finance", "Finance", <IconReport />, true)}

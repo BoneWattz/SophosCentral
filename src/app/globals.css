@@ -16,7 +16,7 @@
   --bad-soft: #fee2e2;
   --bad-text: #b91c1c;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --sidebar-w: 248px;
+  --sidebar-w: 272px;
 }
 :root[data-theme="dark"] {
   --bg: #0f1115;
@@ -300,6 +300,9 @@ td.actions-cell { text-align: right; width: 1%; }
   content: ""; width: 6px; height: 6px; border-radius: 50%; background: #16a34a; animation: badge-dot 1.6s ease-out infinite;
 }
 .nav-badge.disabled { background: var(--surface-2); color: var(--muted); }
+.nav-badge.api { background: var(--accent-soft); color: var(--accent-text); }
+.nav-badge.database { background: #ede9fe; color: #6d28d9; }
+:root[data-theme="dark"] .nav-badge.database { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; }
 :root[data-theme="dark"] .nav-badge.active { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
 :root[data-theme="dark"] .nav-badge.active::before { background: #4ade80; }
 @keyframes badge-dot {
