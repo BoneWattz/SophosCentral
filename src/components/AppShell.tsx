@@ -1,5 +1,6 @@
 "use client";
 
+import SettingsModal from "./SettingsModal";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -14,6 +15,7 @@ import {
   IconReport,
   IconSearch,
   IconServer,
+  IconSettings,
   IconShield,
   IconSun,
   IconUsers,
@@ -38,14 +40,15 @@ export default function AppShell({
   const [search, setSearch] = useState("");
   const [confirmOut, setConfirmOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [toast, setToast] = useState<{ title: string; text: string } | null>(null);
 
   // The login page leaves a flag so a "signed in" toast shows here once, after the redirect.
   useEffect(() => {
     try {
       if (sessionStorage.getItem("login-toast")) {
         sessionStorage.removeItem("login-toast");
-        setToast(`Signed in as ${email}`);
+        setToast({ title: "Login successful", text: `Signed in as ${email}` });
       }
     } catch {}
   }, [email]);
@@ -177,6 +180,16 @@ export default function AppShell({
               <div className="menu">
                 <div className="menu-email">{email}</div>
                 <button
+                  className="menu-item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setSettingsOpen(true);
+                  }}
+                >
+                  <IconSettings size={16} /> Settings
+                </button>
+                <button
+                  className="menu-item"
                   onClick={() => {
                     setMenuOpen(false);
                     setConfirmOut(true);
@@ -196,13 +209,24 @@ export default function AppShell({
         <div className="toast" role="status" aria-live="polite">
           <span className="toast-icon">✓</span>
           <div>
-            <strong>Login successful</strong>
-            <div className="muted">{toast}</div>
+            <strong>{toast.title}</strong>
+            <div className="muted">{toast.text}</div>
           </div>
           <button className="icon-btn" onClick={() => setToast(null)} aria-label="Dismiss">
             ×
           </button>
         </div>
+      )}
+
+      {settingsOpen && (
+        <SettingsModal
+          email={email}
+          onClose={() => setSettingsOpen(false)}
+          onDone={() => {
+            setSettingsOpen(false);
+            setToast({ title: "Password changed", text: "Use your new password the next time you sign in." });
+          }}
+        />
       )}
 
       {confirmOut && (

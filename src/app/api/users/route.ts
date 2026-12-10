@@ -68,6 +68,27 @@ export async function POST(request: Request) {
   }
 }
 
+// PUT /api/users?id=<uuid> { password } -> set a new password for an account
+export async function PUT(request: Request) {
+  try {
+    if (!(await getAdminUser())) return forbidden();
+
+    const id = new URL(request.url).searchParams.get("id");
+    if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
+
+    const { password } = await request.json().catch(() => ({}));
+    if (typeof password !== "string" || password.length < 8) {
+      return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
+    }
+
+    const { error } = await createAdminClient().auth.admin.updateUserById(id, { password });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return serverError(err);
+  }
+}
+
 // DELETE /api/users?id=<uuid> -> remove an account (not your own)
 export async function DELETE(request: Request) {
   try {
