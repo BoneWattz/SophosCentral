@@ -39,8 +39,9 @@ export default function AboutView() {
               <b>NinjaOne</b>: whether a device exists in NinjaOne and is online or offline. Optional; the column stays empty until it is connected.
             </li>
             <li>
-              <b>GT - IT Monitoring</b>: the employee list kept in this dashboard (stored in Supabase). It adds ID number, full name, MS 365 email and client to
-              the Sophos data.
+              <b>GT - IT Monitoring</b>: the employee list kept in this dashboard (stored in Supabase), first imported from the &ldquo;GT - IT Monitoring&rdquo; sheet of the
+              Sophos Tracker workbook. It adds ID number, full name, MS 365 email and client to the Sophos data. See the{" "}
+              <Link href="/dashboard/docs#source" className="link-btn">Documentation</Link>.
             </li>
           </ul>
         </section>

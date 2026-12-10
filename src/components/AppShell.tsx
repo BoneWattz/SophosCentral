@@ -139,6 +139,7 @@ export default function AppShell({
 
         <div className="nav-section">INFO</div>
         {link("/dashboard/about", "About", <IconInfo />)}
+        {link("/dashboard/docs", "Documentation", <IconReport />)}
 
         {isAdmin && (
           <>
